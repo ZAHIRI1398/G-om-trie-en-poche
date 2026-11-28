@@ -62,9 +62,23 @@ function resizeCanvas() {
   canvas.width = Math.round(r.width * dpr);
   canvas.height = Math.round(r.height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // feuille rétrécie (fenêtre, iframe) : les instruments affichés restent visibles
+  if (!play.active) for (const k in S.inst) if (S.inst[k].visible) bringIntoView(S.inst[k]);
   render();
 }
 window.addEventListener("resize", resizeCanvas);
+
+// Ramène un instrument dans la partie visible de la feuille. Les positions
+// par défaut sont en pixels (ex. règle à y = 520) : sur une petite feuille
+// (portable, Maths en Poche en iframe), l'instrument apparaissait hors champ.
+function bringIntoView(p) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, m = 50;
+  if (!w || !h) return false;
+  const x = clamp(p.x, m, Math.max(m, w - m)), y = clamp(p.y, m, Math.max(m, h - m));
+  if (x === p.x && y === p.y) return false;
+  p.x = x; p.y = y;
+  return true;
+}
 
 function render() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -803,6 +817,7 @@ document.querySelectorAll(".inst-btn").forEach(b => {
     record({ t: p.visible ? "show" : "hide", i: k });
     if (p.visible) {
       S.selected = k;
+      bringIntoView(p);
       record({ t: "pose", i: k, props: serialProps(p) });
     }
     updateContextBar(); render();
