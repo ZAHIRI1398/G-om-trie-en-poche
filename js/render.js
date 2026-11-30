@@ -114,6 +114,7 @@ function hexToRgba(hex, a) {
    \sqrt{x}      racine carrée (surd)
    ^{..} ou ^x   exposant          _{..} ou _x  indice
    \boxed{x}     encadré
+   \widehat{ABC} chapeau d'angle (aussi \hat{A})
    \( \) \[ \] $$ et \left \right : délimiteurs ignorés
    commandes symboles usuelles (\times \div \pi \pm \le \ge \approx \ne \cdot °…)
 */
@@ -162,6 +163,12 @@ function rtTokens(s) {
       var v = braceAfter("\\sqrt");
       if (v !== null) { flush(); toks.push({ k: "sqrt", v: v }); continue; }
       buf += "\\sqrt"; i += 5; continue;
+    }
+    if (s.slice(i, i + 8) === "\\widehat" || s.slice(i, i + 4) === "\\hat") {
+      var kw = s.slice(i, i + 8) === "\\widehat" ? "\\widehat" : "\\hat";
+      var hv = braceAfter(kw);
+      if (hv !== null) { flush(); toks.push({ k: "hat", v: hv }); continue; }
+      buf += kw; i += kw.length; continue;
     }
     if (s.slice(i, i + 6) === "\\boxed") {
       var b = braceAfter("\\boxed");
@@ -240,6 +247,14 @@ function rtExec(ctx, s, x, y, fs, draw) {
         rtExec(ctx, t.v, cx + hook, y, sub2, true);
       }
       cx += hook + wi + 4;
+    } else if (t.k === "hat") {
+      var wh = rtExec(ctx, t.v, cx, y, fs, draw);
+      if (draw) {
+        var hy = y - fs * 0.8;
+        ctx.lineWidth = Math.max(1, fs * 0.06);
+        ctx.beginPath(); ctx.moveTo(cx + 1, hy); ctx.lineTo(cx + wh / 2, hy - fs * 0.24); ctx.lineTo(cx + wh - 1, hy); ctx.stroke();
+      }
+      cx += wh;
     } else if (t.k === "box") {
       var wi2 = rtExec(ctx, t.v, cx + fs * 0.15, y, fs, draw);
       var wb = wi2 + fs * 0.3;
@@ -276,7 +291,7 @@ function richTextExtraHeight(str, fs) {
 function drawObjects(ctx, objects) {
   ctx.save();
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  for (const o of objects) drawObject(ctx, o);
+  for (const o of objects) if (!o.hidden) drawObject(ctx, o);   // hidden : masqué par une étape hideObj
   ctx.restore();
 }
 function drawObject(ctx, o, frac = 1) {
