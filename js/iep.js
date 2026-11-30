@@ -48,10 +48,17 @@
     });
   }
   const hat = x => "\\widehat{" + x.trim() + "}";   // angle ABC -> chapeau (texte enrichi de render.js)
+  // Symboles codés £nom£ des textes InstrumenPoche
+  const SYMB = { lt: "<", gt: ">", amp: "&", quot: '"', guillemet: '"', apostrophe: "'", divise: "÷", fois: "×",
+                 egal: "=", plus: "+", moins: "−", pi: "π", degre: "°", racine: "√", infegal: "≤", supegal: "≥",
+                 different: "≠", environ: "≈", euro: "€", espace: " " };
   function cleanText(s) {
-    s = String(s || "")
-      .replace(/£lt£/g, "<").replace(/£gt£/g, ">").replace(/£amp£/g, "&").replace(/£quot£/g, '"')
-      .replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "");
+    s = String(s || "").replace(/£([a-z]+)£/gi, (m, k) => SYMB[k.toLowerCase()] != null ? SYMB[k.toLowerCase()] : m);
+    // <font color="#c00">…</font> -> \color{#c00}{…} (texte enrichi de render.js)
+    for (let k = 0; k < 4; k++)
+      s = s.replace(/<font\b[^>]*?color\s*=\s*["']?([^"'\s>]+)["']?[^>]*>((?:(?!<\/?font)[\s\S])*)<\/font>/gi,
+        (m, c, inner) => { const h = color(c); return h ? "\\color{" + h + "}{" + inner + "}" : inner; });
+    s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "");
     s = decodeXml(s).replace(/£a\(([^)]*)\)/g, (m, x) => hat(x)).replace(/£[a-z]+£/gi, "");
     return s.split("\n").map(l => l.replace(/\s+/g, " ").trim()).join("\n").trim();
   }

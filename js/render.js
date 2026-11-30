@@ -115,6 +115,7 @@ function hexToRgba(hex, a) {
    ^{..} ou ^x   exposant          _{..} ou _x  indice
    \boxed{x}     encadré
    \widehat{ABC} chapeau d'angle (aussi \hat{A})
+   \color{#c00}{texte} texte coloré
    \( \) \[ \] $$ et \left \right : délimiteurs ignorés
    commandes symboles usuelles (\times \div \pi \pm \le \ge \approx \ne \cdot °…)
 */
@@ -163,6 +164,12 @@ function rtTokens(s) {
       var v = braceAfter("\\sqrt");
       if (v !== null) { flush(); toks.push({ k: "sqrt", v: v }); continue; }
       buf += "\\sqrt"; i += 5; continue;
+    }
+    if (s.slice(i, i + 6) === "\\color") {
+      var cc = braceAfter("\\color");
+      var cv = cc !== null ? braceAfter("") : null;
+      if (cc !== null && cv !== null) { flush(); toks.push({ k: "col", c: cc, v: cv }); continue; }
+      buf += "\\color"; i += 6; continue;
     }
     if (s.slice(i, i + 8) === "\\widehat" || s.slice(i, i + 4) === "\\hat") {
       var kw = s.slice(i, i + 8) === "\\widehat" ? "\\widehat" : "\\hat";
@@ -247,6 +254,11 @@ function rtExec(ctx, s, x, y, fs, draw) {
         rtExec(ctx, t.v, cx + hook, y, sub2, true);
       }
       cx += hook + wi + 4;
+    } else if (t.k === "col") {
+      var fs0 = ctx.fillStyle, ss0 = ctx.strokeStyle;
+      if (draw) { ctx.fillStyle = t.c; ctx.strokeStyle = t.c; }
+      cx += rtExec(ctx, t.v, cx, y, fs, draw);
+      if (draw) { ctx.fillStyle = fs0; ctx.strokeStyle = ss0; }
     } else if (t.k === "hat") {
       var wh = rtExec(ctx, t.v, cx, y, fs, draw);
       if (draw) {
