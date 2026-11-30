@@ -55,6 +55,14 @@ let bgX = 0, bgY = 0, bgS = 1;   // position et zoom de l'image de fond
 let play = { active: false, idx: 0, playing: false, paused: false,
              t0: 0, elapsed: 0, speed: 1, loop: false, partial: null, poseFrom: null };
 
+/* ---------------- Zoom de la feuille ----------------
+   Le dessin garde ses coordonnées (38 px par cm, comme la règle) ; seul
+   l'affichage est réduit ou agrandi. Utile pour une figure plus grande que
+   l'écran (animation InstrumenPoche importée, petit portable, iframe). */
+let viewZoom = 1;
+const sheetW = () => canvas.clientWidth / viewZoom;
+const sheetH = () => canvas.clientHeight / viewZoom;
+
 /* ---------------- Canvas / rendu ---------------- */
 function resizeCanvas() {
   const r = canvas.getBoundingClientRect();
@@ -72,7 +80,7 @@ window.addEventListener("resize", resizeCanvas);
 // par défaut sont en pixels (ex. règle à y = 520) : sur une petite feuille
 // (portable, Maths en Poche en iframe), l'instrument apparaissait hors champ.
 function bringIntoView(p) {
-  const w = canvas.clientWidth, h = canvas.clientHeight, m = 50;
+  const w = sheetW(), h = sheetH(), m = 50;
   if (!w || !h) return false;
   const x = clamp(p.x, m, Math.max(m, w - m)), y = clamp(p.y, m, Math.max(m, h - m));
   if (x === p.x && y === p.y) return false;
@@ -81,7 +89,9 @@ function bringIntoView(p) {
 }
 
 function render() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const w = sheetW(), h = sheetH();
+  ctx.save();
+  ctx.scale(viewZoom, viewZoom);
   drawGrid(ctx, w, h, S.grid);
 
   // image d'exercice en fond (centrée, ajustée à la feuille)
@@ -135,6 +145,7 @@ function render() {
     const g = { kind: "crayon", x: play.ghost.x, y: play.ghost.y, angle: play.ghost.angle };
     INSTRUMENTS.crayon.draw(ctx, g, false);
   }
+  ctx.restore();   // fin du zoom de la feuille
 }
 
 /* ---------------- Utilitaires ---------------- */
@@ -174,7 +185,7 @@ function snapPt(x, y) {
 }
 function canvasPos(e) {
   const r = canvas.getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top };
+  return { x: (e.clientX - r.left) / viewZoom, y: (e.clientY - r.top) / viewZoom };
 }
 function imgRect(w, h) {
   const sc = Math.min(w / bgImg.width, h / bgImg.height) * bgS;
@@ -183,7 +194,7 @@ function imgRect(w, h) {
 }
 function overImg(x, y) {
   if (!bgImg) return false;
-  const r = imgRect(canvas.clientWidth, canvas.clientHeight);
+  const r = imgRect(sheetW(), sheetH());
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 
@@ -841,6 +852,46 @@ document.getElementById("gridSelect").onchange = e => {
   render();
 };
 document.getElementById("snapChk").onchange = e => { S.snap = e.target.checked; };
+
+/* ----- zoom : boutons −  +  et « Ajuster » ----- */
+function setZoom(z) {
+  viewZoom = clamp(Math.round(z * 100) / 100, 0.3, 2);
+  document.getElementById("zoomVal").textContent = Math.round(viewZoom * 100) + " %";
+  render();
+  try { if (V.open) vRender(); } catch (e) { /* visionneuse pas encore créée */ }
+}
+// Cadre englobant de la figure (objets, y compris masqués, et instruments visibles)
+function contentBox() {
+  let x1 = 0, y1 = 0;
+  const add = (x, y) => { if (isFinite(x) && isFinite(y)) { x1 = Math.max(x1, x); y1 = Math.max(y1, y); } };
+  for (const o of S.objects) {
+    switch (o.type) {
+      case "segment": case "fleche": add(o.x1, o.y1); add(o.x2, o.y2); break;
+      case "line": break;
+      case "arc": case "circle": add(o.cx + o.r, o.cy + o.r); break;
+      case "stroke": case "polygone": for (const p of o.pts) add(p[0], p[1]); break;
+      case "cadre": add(o.x + o.w, o.y + o.h); break;
+      case "text": {
+        const fs = o.fs || 15;
+        add(o.x + measureRichText(ctx, o.str || "", fs), o.y + richTextExtraHeight(o.str || "", fs) + fs * 0.4);
+        break;
+      }
+      default: add(o.x + 24, o.y + 6);
+    }
+  }
+  for (const st of S.script) if (st.t === "pose" && st.props) add(st.props.x + 40, st.props.y + 40);
+  return { w: x1 + 20, h: y1 + 20 };
+}
+function fitZoom(onlyShrink) {
+  const b = contentBox(), cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (!cw || !ch) return;
+  let z = Math.min(cw / b.w, ch / b.h, 1);
+  if (onlyShrink && z >= viewZoom) return;
+  setZoom(z);
+}
+document.getElementById("zoomOut").onclick = () => setZoom(viewZoom / 1.2);
+document.getElementById("zoomIn").onclick = () => setZoom(viewZoom * 1.2);
+document.getElementById("zoomFit").onclick = () => fitZoom(false);
 document.getElementById("inkColor").oninput = e => { S.ink = e.target.value; };
 document.getElementById("fillColor").oninput = e => { S.fill = e.target.value; };
 document.getElementById("textSizeSel").onchange = e => { S.textSize = +e.target.value; };
@@ -851,9 +902,9 @@ const textInput = document.getElementById("textInput");
 function openTextInput(x, y, obj = null) {
   const fs = obj ? (obj.fs || 15) : S.textSize;
   textInput.value = obj ? obj.str : "";
-  textPanel.style.left = x + "px";
-  textPanel.style.top = (y - fs - 34) + "px";   // 34px : hauteur de la barre d'outils
-  textInput.style.fontSize = fs + "px";
+  textPanel.style.left = x * viewZoom + "px";
+  textPanel.style.top = (y * viewZoom - fs * viewZoom - 34) + "px";   // 34px : hauteur de la barre d'outils
+  textInput.style.fontSize = fs * viewZoom + "px";
   textInput.style.color = obj ? (obj.c || S.ink) : S.ink;
   textPanel.classList.remove("hidden");
   fitTextInput();
@@ -1297,6 +1348,7 @@ function loadSteps(steps) {
   if (play.active) exitPlay();
   S.script = steps;
   rebuild(); syncScriptUI();
+  fitZoom(true);   // figure plus grande que la feuille : on réduit l'affichage
 }
 function loadScript(txt) {
   try {
@@ -1756,7 +1808,7 @@ function vRender() {
   drawGrid(vCtx, w, h, V.grid);
   // le contenu a été créé sur la feuille d'édition : on le reproduit à
   // l'échelle et centré pour retrouver exactement la même disposition
-  const bw = canvas.clientWidth || w, bh = canvas.clientHeight || h;
+  const bw = sheetW() || w, bh = sheetH() || h;
   const zoom = Math.min(w / bw, h / bh);
   const ox = (w - bw * zoom) / 2, oy = (h - bh * zoom) / 2;
   vCtx.save();
