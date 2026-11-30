@@ -228,7 +228,12 @@ function applyStep(st, stepIdx = S.script.length - 1) {
     }
     case "editText": {
       const o = S.objects.find(o => o._step === st.ref);
-      if (o) o.str = st.str;
+      if (o) { o.str = st.str; if (st.c) o.c = st.c; }
+      break;
+    }
+    case "hideObj": case "showObj": {          // masquer / réafficher un objet (aides de construction)
+      const o = S.objects.find(o => o._step === st.ref);
+      if (o) o.hidden = st.t === "hideObj";
       break;
     }
     default: {
@@ -1252,18 +1257,33 @@ document.getElementById("exportBtn").onclick = () => {
   URL.revokeObjectURL(a.href);
 };
 document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
+/* Texte d'un script : JSON Maths en Poche, ou XML InstrumenPoche converti à la volée.
+   Retourne { steps, note } (note : résumé de la conversion XML). */
+function parseScriptText(txt) {
+  txt = String(txt).replace(/^﻿/, "").trim();
+  if (txt.startsWith("<")) {
+    const r = iepToSteps(txt);
+    const nIgn = Object.values(r.ignored).reduce((a, b) => a + b, 0);
+    const note = `InstrumenPoche converti : ${r.steps.length} étapes` +
+      (nIgn ? ` (${nIgn} action(s) sans équivalent ignorée(s) : pauses, graduations…)` : "") +
+      ". Vérifiez la position des instruments, puis « Exporter » pour obtenir le .json.";
+    return { steps: r.steps, note };
+  }
+  const steps = JSON.parse(txt);
+  if (!Array.isArray(steps)) throw new Error("tableau attendu");
+  return { steps, note: "" };
+}
 document.getElementById("importFile").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   const rd = new FileReader();
   rd.onload = () => {
     try {
-      const steps = JSON.parse(rd.result);
-      if (!Array.isArray(steps)) throw new Error("tableau attendu");
+      const { steps, note } = parseScriptText(rd.result);
       loadSteps(steps);
       addToBiblio(f.name.replace(/\.[^.]+$/, ""), steps, "Importés");   // devient un lien de la bibliothèque
       scriptMsg.style.color = "#2a7";
-      scriptMsg.textContent = `Importé et ajouté à la bibliothèque : ${steps.length} étapes.`;
-      setTimeout(() => { scriptMsg.textContent = ""; scriptMsg.style.color = "#a33"; }, 3000);
+      scriptMsg.textContent = note || `Importé et ajouté à la bibliothèque : ${steps.length} étapes.`;
+      setTimeout(() => { scriptMsg.textContent = ""; scriptMsg.style.color = "#a33"; }, note ? 9000 : 3000);
     } catch (err) {
       scriptMsg.style.color = "#a33";
       scriptMsg.textContent = "Script invalide : " + err.message;
@@ -1280,11 +1300,10 @@ function loadSteps(steps) {
 }
 function loadScript(txt) {
   try {
-    const steps = JSON.parse(txt);
-    if (!Array.isArray(steps)) throw new Error("tableau attendu");
+    const { steps, note } = parseScriptText(txt);
     loadSteps(steps);
-    scriptMsg.style.color = "#2a7"; scriptMsg.textContent = `Script appliqué : ${steps.length} étapes.`;
-    setTimeout(() => { scriptMsg.textContent = ""; scriptMsg.style.color = "#a33"; }, 3000);
+    scriptMsg.style.color = "#2a7"; scriptMsg.textContent = note || `Script appliqué : ${steps.length} étapes.`;
+    setTimeout(() => { scriptMsg.textContent = ""; scriptMsg.style.color = "#a33"; }, note ? 9000 : 3000);
   } catch (err) {
     scriptMsg.style.color = "#a33";
     scriptMsg.textContent = "Script invalide : " + err.message;
@@ -1599,7 +1618,12 @@ function vApply(st, i) {
     }
     case "editText": {
       const o = V.objects.find(o => o._step === st.ref);
-      if (o) o.str = st.str;
+      if (o) { o.str = st.str; if (st.c) o.c = st.c; }
+      break;
+    }
+    case "hideObj": case "showObj": {          // masquer / réafficher un objet (aides de construction)
+      const o = V.objects.find(o => o._step === st.ref);
+      if (o) o.hidden = st.t === "hideObj";
       break;
     }
     default: {

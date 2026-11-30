@@ -50,7 +50,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 
 const dir = path.join(__dirname, "..", "js");
-let bundle = ["render.js", "examples.js", "app.js"]
+let bundle = ["render.js", "examples.js", "iep.js", "app.js"]
   .map(f => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
 
 /* ---- scénario de test exécuté dans le même contexte ---- */
@@ -378,6 +378,32 @@ bundle += `
   document.getElementById("cloudCode").value = "Ots B Éléà!";
   if (cloudCode() !== "ots-b-elea") throw new Error("cloudCode KO : " + cloudCode());
   console.log("[18] normalisation du code de classe OK");
+
+  // 19. Import InstrumenPoche (.xml) : conversion, masquage d'objet, couleur de texte
+  const xml = '<INSTRUMENPOCHE version="2">' +
+    '<action abscisse="100" ordonnee="100" id="t1" mouvement="creer" objet="texte" />' +
+    '<action couleur="rouge" taille="20" texte="£lt£b£gt£Angle £a(ABC)£lt£/b£gt£" id="t1" mouvement="ecrire" objet="texte" />' +
+    '<action abscisse="100" ordonnee="300" id="A" mouvement="creer" objet="point" />' +
+    '<action couleur="0" nom="A" id="A" mouvement="nommer" objet="point" />' +
+    '<action mouvement="montrer" objet="regle" abscisse="100" ordonnee="300" />' +
+    '<action angle="-30" mouvement="rotation" objet="regle" />' +
+    '<action abscisse="100" ordonnee="300" mouvement="translation" objet="crayon" />' +
+    '<action abscisse="200" ordonnee="300" couleur="bleu" id="s1" mouvement="tracer" objet="crayon" />' +
+    '<action mouvement="masquer" objet="trait" id="s1" />' +
+    '<action couleur="0x88cccc" texte="fini" id="t1" mouvement="ecrire" objet="texte" />' +
+    '<action mouvement="pause" /></INSTRUMENPOCHE>';
+  const conv = parseScriptText(xml);
+  loadSteps(conv.steps);
+  const txt = S.objects.find(o => o.type === "text"), iseg = S.objects.find(o => o.type === "segment");
+  if (!txt || txt.str !== "fini" || txt.c !== "#88cccc") throw new Error("texte IEP KO : " + JSON.stringify(txt));
+  if (!iseg || !iseg.hidden) throw new Error("masquage IEP KO : " + JSON.stringify(iseg));
+  if (Math.abs(iseg.x2 - iseg.x1 - 100 * 38 / 30) > 0.1) throw new Error("échelle IEP KO");
+  if (!S.objects.some(o => o.type === "point" && o.label === "A")) throw new Error("point IEP KO");
+  if (Math.abs(S.inst.regle.angle + 30 * Math.PI / 180) > 0.01) throw new Error("rotation règle IEP KO");
+  if (!/1 action/.test(conv.note)) throw new Error("résumé IEP KO : " + conv.note);
+  const t0 = iepToSteps(xml).steps.find(s => s.t === "text");
+  if (t0.str !== "Angle \\\\widehat{ABC}") throw new Error("notation d'angle KO : " + t0.str);
+  console.log("[19] import InstrumenPoche OK :", conv.steps.length, "étapes");
 
   console.log("TOUS LES TESTS PASSENT");
 })();
