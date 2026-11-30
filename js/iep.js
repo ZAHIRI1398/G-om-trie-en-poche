@@ -60,6 +60,7 @@
         (m, c, inner) => { const h = color(c); return h ? "\\color{" + h + "}{" + inner + "}" : inner; });
     s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "");
     s = decodeXml(s).replace(/£a\(([^)]*)\)/g, (m, x) => hat(x)).replace(/£[a-z]+£/gi, "");
+    s = s.replace(/\*/g, "×");                       // signe de multiplication des scripts : 37 * 5 -> 37 × 5
     return s.split("\n").map(l => l.replace(/\s+/g, " ").trim()).join("\n").trim();
   }
 
