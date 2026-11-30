@@ -418,7 +418,7 @@ bundle += `
   // 21. Textes InstrumenPoche : £divise£ et <font color> -> ÷ et couleur
   const tf = iepToSteps('<INSTRUMENPOCHE><action id="1" abscisse="0" ordonnee="0" mouvement="creer" objet="texte" />' +
     '<action id="1" mouvement="ecrire" objet="texte" texte="£lt£font color=£guillemet£#0000FF£guillemet££gt£37£lt£/font£gt£ * 10 £divise£ 2" /></INSTRUMENPOCHE>').steps.find(s => s.t === "text");
-  if (tf.str !== "\\\\color{#0000ff}{37} * 10 ÷ 2") throw new Error("texte coloré KO : " + tf.str);
+  if (tf.str !== "\\\\color{#0000ff}{37} × 10 ÷ 2") throw new Error("texte coloré KO : " + tf.str);
   console.log("[21] couleurs et symboles InstrumenPoche OK");
 
   console.log("TOUS LES TESTS PASSENT");
