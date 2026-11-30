@@ -405,6 +405,16 @@ bundle += `
   if (t0.str !== "Angle \\\\widehat{ABC}") throw new Error("notation d'angle KO : " + t0.str);
   console.log("[19] import InstrumenPoche OK :", conv.steps.length, "étapes");
 
+  // 20. Figure plus grande que la feuille : zoom réduit automatiquement, clics convertis
+  loadSteps([{ t: "segment", x1: 10, y1: 10, x2: 2000, y2: 500 }]);
+  if (!(viewZoom < 0.55 && viewZoom > 0.45)) throw new Error("zoom auto KO : " + viewZoom);
+  const zp = canvasPos({ clientX: 100, clientY: 50 });
+  if (Math.abs(zp.x - 100 / viewZoom) > 0.01) throw new Error("conversion clic/zoom KO");
+  setZoom(1);
+  loadSteps([{ t: "segment", x1: 10, y1: 10, x2: 200, y2: 50 }]);
+  if (viewZoom !== 1) throw new Error("petite figure : zoom modifié " + viewZoom);
+  console.log("[20] zoom de la feuille OK");
+
   console.log("TOUS LES TESTS PASSENT");
 })();
 `;
