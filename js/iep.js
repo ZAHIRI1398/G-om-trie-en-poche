@@ -105,6 +105,7 @@
     };
     function poseInst(name) {
       const s = inst[name];
+      s.placed = true;                               // sans position connue, « montrer » ne pose pas
       if (name === "regle") {                        // IEP : origine = graduation 0 du bord ; MeP : centre
         const dx = RULER.L / 2 - 8, dy = RULER.W / 2, c = Math.cos(s.a), si = Math.sin(s.a);
         add({ t: "pose", i: "regle", props: { x: r2(s.x * K + c * dx - si * dy), y: r2(s.y * K + si * dx + c * dy), angle: r2(s.a) } });
@@ -183,7 +184,7 @@
         const s = inst[obj];
         if (mv === "montrer") {
           const p = target(a); if (p) { s.x = p.x; s.y = p.y; }
-          s.vis = true; add({ t: "show", i: obj }); poseInst(obj); continue;
+          s.vis = true; add({ t: "show", i: obj }); if (p || s.placed) poseInst(obj); continue;
         }
         if (mv === "masquer") { s.vis = false; add({ t: "hide", i: obj }); continue; }
         if (mv === "translation") { const p = target(a); if (!p) { ign(a); continue; } s.x = p.x; s.y = p.y; poseInst(obj); continue; }
@@ -194,7 +195,7 @@
           poseInst(obj); continue;
         }
         if (obj === "compas" && mv === "ecarter") {
-          s.r = num(a.ecartement || a.longueur || a.rayon, s.r); poseInst(obj); continue;
+          s.r = num(a.ecart || a.ecartement || a.longueur || a.rayon, s.r); poseInst(obj); continue;
         }
         if (obj === "compas" && mv === "tracer") {
           const a1 = has(a, "debut") ? num(a.debut) * D2R : s.a;
