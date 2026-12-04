@@ -203,7 +203,11 @@
           poseInst(obj); continue;
         }
         if (obj === "compas" && mv === "ecarter") {
-          s.r = num(a.ecart || a.ecartement || a.longueur || a.rayon, s.r); poseInst(obj); continue;
+          // ecart="210" ou cible="10" : écarter le compas jusqu'à un point (distance pointe – point)
+          const p = has(a, "cible") ? pointPos(a.cible) : null;
+          if (p) s.r = Math.hypot(p.x - s.x, p.y - s.y);
+          else s.r = num(a.ecart || a.ecartement || a.longueur || a.rayon, s.r);
+          poseInst(obj); continue;
         }
         if (obj === "compas" && mv === "tracer") {
           const a1 = has(a, "debut") ? num(a.debut) * D2R : s.a;

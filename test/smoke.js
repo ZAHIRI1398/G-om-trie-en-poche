@@ -421,6 +421,16 @@ bundle += `
   if (tf.str !== "\\\\color{#0000ff}{37} × 10 ÷ 2") throw new Error("texte coloré KO : " + tf.str);
   console.log("[21] couleurs et symboles InstrumenPoche OK");
 
+  // 22. Compas écarté jusqu'à un point (cible) : rayon = distance pointe – point
+  const ac = iepToSteps('<INSTRUMENPOCHE><action mouvement="creer" id="10" abscisse="505" ordonnee="88" objet="point" />' +
+    '<action mouvement="ecarter" ecart="40" objet="compas" />' +
+    '<action mouvement="translation" abscisse="610" ordonnee="270" objet="compas" />' +
+    '<action mouvement="ecarter" cible="10" objet="compas" />' +
+    '<action mouvement="tracer" id="11" debut="-175" fin="-187" objet="compas" /></INSTRUMENPOCHE>').steps.find(s => s.t === "arc");
+  const rWant = Math.hypot(105, 182) * 38 / 30;
+  if (!ac || Math.abs(ac.r - rWant) > 0.1) throw new Error("écarter jusqu'à un point KO : " + JSON.stringify(ac));
+  console.log("[22] compas écarté jusqu'à un point OK");
+
   console.log("TOUS LES TESTS PASSENT");
 })();
 `;
