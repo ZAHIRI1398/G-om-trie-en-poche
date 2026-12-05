@@ -20,7 +20,7 @@
     jaune: "#eab308", yellow: "#ffff00", orange: "#f97316", gris: "#6b7280", gray: "#808080", grey: "#808080",
     violet: "#7c3aed", purple: "#800080", rose: "#ec4899", pink: "#ffc0cb", marron: "#92400e", brown: "#a52a2a",
     magenta: "#d946ef", cyan: "#06b6d4", darkgreen: "#006400", darkblue: "#00008b", darkred: "#8b0000",
-    gold: "#ffd700", navy: "#000080", turquoise: "#40e0d0", bleuclair: "#38bdf8", vertclair: "#4ade80"
+    gold: "#ffd700", navy: "#000080", turquoise: "#40e0d0", indigo: "#4b0082", bleuclair: "#38bdf8", vertclair: "#4ade80"
   };
   let probe = null;
   function color(c) {
@@ -52,7 +52,7 @@
   // Symboles codés £nom£ des textes InstrumenPoche
   const SYMB = { lt: "<", gt: ">", amp: "&", quot: '"', guillemet: '"', apostrophe: "'", divise: "÷", fois: "×",
                  egal: "=", plus: "+", moins: "−", pi: "π", degre: "°", racine: "√", infegal: "≤", supegal: "≥",
-                 different: "≠", environ: "≈", euro: "€", espace: " " };
+                 different: "≠", environ: "≈", euro: "€", espace: " ", br: "<br>" };
   function cleanText(s) {
     s = String(s || "").replace(/£([a-z]+)£/gi, (m, k) => SYMB[k.toLowerCase()] != null ? SYMB[k.toLowerCase()] : m);
     // <font color="#c00">…</font> -> \color{#c00}{…} (texte enrichi de render.js)
@@ -175,6 +175,19 @@
           if (id != null) reg("trait:" + id, i);
           continue;
         }
+        if (a.forme === "polygone" && has(a, "cibles") && !has(a, "abscisses")) {   // polygone défini par ses sommets (points)
+          let pts = String(a.cibles).split(",").map(t => pointPos(t.trim())).filter(Boolean).map(p => [p.x, p.y]);
+          if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.5) pts.pop();
+          if (pts.length < 2) { ign(a); continue; }
+          const bg = color(a.couleur_fond), op = has(a, "opacite") ? Math.max(0, Math.min(1, num(a.opacite, 100) / 100)) : 1;
+          const old = objs["trait:" + id]; if (old) setHidden(old, true);   // même id retracé : l'ancien disparaît
+          const P = pts.map(p => [r2(p[0] * K), r2(p[1] * K)]);
+          const i = pts.length === 2
+            ? add(Object.assign({ t: "segment", x1: P[0][0], y1: P[0][1], x2: P[1][0], y2: P[1][1] }, c ? { c } : {}))
+            : add(Object.assign({ t: "polygone", pts: P }, c ? { c } : {}, bg ? { fill: bg, fo: op } : { fo: 0 }));
+          objs["trait:" + id] = { steps: [i] };
+          continue;
+        }
         if (has(a, "forme")) {                       // forme libre ou polygone : liste de points
           const xs = String(a.abscisses || "").split(",").map(Number), ys = String(a.ordonnees || "").split(",").map(Number);
           let pts = xs.map((x, i) => [x, ys[i]]).filter(p => isFinite(p[0]) && isFinite(p[1]));
@@ -245,6 +258,10 @@
         const key = "point:" + id, o = objs[key];
         if (mv === "creer") {
           const x = num(a.abscisse), y = num(a.ordonnee);
+          if (isWhite(color(a.couleur))) {           // point blanc : invisible, sert seulement de repère
+            if (o) { setHidden(o, true); o.x = x; o.y = y; } else objs[key] = { steps: [], x, y, label: "", named: false, hidden: true };
+            continue;
+          }
           if (o && Math.abs(o.x - x) < 1.5 && Math.abs(o.y - y) < 1.5) { setHidden(o, false); continue; }
           let label = "", c = null;                  // le nom vient de l'action « nommer » qui suit
           for (let j = n + 1; j < acts.length; j++) {
