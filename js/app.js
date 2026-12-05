@@ -27,7 +27,7 @@ const defaultInstruments = () => ({
   compas:       { kind: "compas",        visible: false, x: 340, y: 320, r: 110, tip: -1.1, headH: 60 },
   regle:        { kind: "regle",         visible: false, x: 470, y: 520, angle: 0, L: 500, W: 40 },
   equerre:      { kind: "equerre",       visible: false, x: 210, y: 210, angle: 0, a: 190, flip: 1 },
-  rapporteur:   { kind: "rapporteur",    visible: false, x: 640, y: 220, angle: 0, R: 110 },
+  rapporteur:   { kind: "rapporteur",    visible: false, x: 640, y: 220, angle: 0, R: 150 },
   regleEquerre: { kind: "regleEquerre",  visible: false, x: 470, y: 320, angle: 0, L: 430, W: 26, s: -60, side: -1, eqFlip: 1 },
 });
 const DRAW_ORDER = ["regleEquerre", "regle", "equerre", "rapporteur", "compas", "crayon"];
@@ -137,6 +137,12 @@ function render() {
     ctx.save();
     ctx.strokeStyle = "rgba(192,57,43,.8)"; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
     line(ctx, p.x, p.y, p.x + (p.R + 40) * Math.cos(a), p.y + (p.R + 40) * Math.sin(a));
+    // valeur en grand au bout du curseur (élèves malvoyants)
+    const fsA = Math.round(16 * Math.max(1, p.R / 110) ** 0.6), rA = p.R + 40 + fsA;
+    ctx.setLineDash([]); ctx.font = `bold ${fsA}px Arial`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 5; ctx.strokeStyle = "#fff"; ctx.fillStyle = "#c0392b";
+    const tA = Math.round(rappAngle) + "°", xA = p.x + rA * Math.cos(a), yA = p.y + rA * Math.sin(a);
+    ctx.strokeText(tA, xA, yA); ctx.fillText(tA, xA, yA);
     ctx.restore();
   }
 
@@ -342,6 +348,15 @@ function updateContextBar() {
     s.className = "ctx-angle"; s.id = "rappAngle";
     s.textContent = rappAngle == null ? "angle : —" : `angle : ${rappAngle.toFixed(0)}°`;
     ctxActions.appendChild(s);
+    // taille (élèves malvoyants ou avec des difficultés visuo-spatiales)
+    const setR = R => {
+      p.R = R; p.y = Math.max(p.y, R + 30); p.x = Math.max(p.x, R + 10);
+      record({ t: "pose", i: k, props: serialProps(p) }); updateContextBar(); render();
+    };
+    const tl = document.createElement("span"); tl.textContent = "taille :"; tl.style.fontSize = "12px";
+    ctxActions.appendChild(tl);
+    [["Normal", 150], ["Grand", 210], ["Très grand", 280]].forEach(([lab, R]) =>
+      btn(lab, () => setR(R), Math.abs(p.R - R) < 1));
     btn("Tracer ce rayon", () => {
       if (rappAngle == null) return;
       const a = -rappAngle * Math.PI / 180 + p.angle;
