@@ -600,27 +600,38 @@ const INSTRUMENTS = {
   rapporteur: {
     draw(ctx, p, sel) {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
-      const R = p.R;
-      ctx.fillStyle = "rgba(190,230,210,.55)";
-      ctx.strokeStyle = "#1e8449"; ctx.lineWidth = 1.4;
+      // k : facteur de taille (R = 110 normal, 190 grand, 270 très grand) — traits et nombres suivent
+      const R = p.R, k = Math.max(1, R / 110), big = k > 1.3;
+      ctx.fillStyle = big ? "rgba(232,247,238,.88)" : "rgba(190,230,210,.55)";
+      ctx.strokeStyle = "#1e8449"; ctx.lineWidth = 1.4 * k;
       ctx.beginPath(); ctx.arc(0, 0, R, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      // graduations
-      ctx.strokeStyle = "#145a32"; ctx.fillStyle = "#145a32";
-      ctx.font = "8px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      // graduations : 0° à droite, sens inverse des aiguilles (comme l'angle affiché)
+      ctx.strokeStyle = "#0b3d20"; ctx.fillStyle = "#0b3d20"; ctx.lineCap = "butt";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const fs = Math.round(8 * k), rt = R - 16 * k - fs * 0.9;
+      ctx.font = `bold ${fs}px Arial`;
       for (let deg = 0; deg <= 180; deg += 1) {
-        const a = Math.PI + deg * Math.PI / 180;
+        const a = -deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
         const is10 = deg % 10 === 0, is5 = deg % 5 === 0;
-        const r1 = R - (is10 ? 13 : is5 ? 9 : 5);
-        line(ctx, r1 * Math.cos(a), r1 * Math.sin(a), R * Math.cos(a), R * Math.sin(a));
-        if (is10) {
-          const rt = R - 22;
-          ctx.fillText(String(deg), rt * Math.cos(a), rt * Math.sin(a));
+        const r1 = R - (is10 ? 14 : is5 ? 9 : 5) * k;
+        ctx.lineWidth = (is10 ? 1.6 : is5 ? 1.2 : 0.8) * Math.min(k, 2);
+        line(ctx, r1 * c, r1 * s, R * c, R * s);
+        if (is10) ctx.fillText(String(deg), rt * c, Math.min(rt * s, -fs * 0.7));   // 0 et 180 au-dessus de la ligne de foi
+      }
+      // seconde graduation (0° à gauche), plus petite et rouge
+      if (p.dbl) {
+        const fs2 = Math.round(fs * 0.8), ri = rt - fs * 0.6 - fs2 * 1.1;
+        ctx.fillStyle = "#b03a2e"; ctx.font = `bold ${fs2}px Arial`;
+        for (let deg = 0; deg <= 180; deg += 10) {
+          const a = -deg * Math.PI / 180;
+          ctx.fillText(String(180 - deg), ri * Math.cos(a), Math.min(ri * Math.sin(a), -fs2 * 0.7));
         }
       }
       // ligne de foi
+      ctx.strokeStyle = "#0b3d20"; ctx.lineWidth = 1.2 * Math.min(k, 2);
       line(ctx, -R, 0, R, 0);
       ctx.fillStyle = "#c0392b";
-      ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 3 * Math.min(k, 2), 0, TAU); ctx.fill();
       ctx.restore();
       if (sel) {
         const h = toWorld(p, 0, -p.R - 22);

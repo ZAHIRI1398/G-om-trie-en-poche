@@ -137,6 +137,12 @@ function render() {
     ctx.save();
     ctx.strokeStyle = "rgba(192,57,43,.8)"; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
     line(ctx, p.x, p.y, p.x + (p.R + 40) * Math.cos(a), p.y + (p.R + 40) * Math.sin(a));
+    // valeur en grand au bout du curseur (élèves malvoyants)
+    const fsA = Math.round(16 * Math.max(1, p.R / 110) ** 0.6), rA = p.R + 40 + fsA;
+    ctx.setLineDash([]); ctx.font = `bold ${fsA}px Arial`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 5; ctx.strokeStyle = "#fff"; ctx.fillStyle = "#c0392b";
+    const tA = Math.round(rappAngle) + "°", xA = p.x + rA * Math.cos(a), yA = p.y + rA * Math.sin(a);
+    ctx.strokeText(tA, xA, yA); ctx.fillText(tA, xA, yA);
     ctx.restore();
   }
 
@@ -342,6 +348,18 @@ function updateContextBar() {
     s.className = "ctx-angle"; s.id = "rappAngle";
     s.textContent = rappAngle == null ? "angle : —" : `angle : ${rappAngle.toFixed(0)}°`;
     ctxActions.appendChild(s);
+    // taille (élèves malvoyants ou avec des difficultés visuo-spatiales) et seconde graduation
+    const setR = R => {
+      p.R = R; p.y = Math.max(p.y, R + 30); p.x = Math.max(p.x, R + 10);
+      record({ t: "pose", i: k, props: serialProps(p) }); updateContextBar(); render();
+    };
+    const tl = document.createElement("span"); tl.textContent = "taille :"; tl.style.fontSize = "12px";
+    ctxActions.appendChild(tl);
+    [["Normal", 110], ["Grand", 190], ["Très grand", 270]].forEach(([lab, R]) =>
+      btn(lab, () => setR(R), Math.abs(p.R - R) < 1));
+    btn("Double graduation", () => {
+      p.dbl = !p.dbl; record({ t: "pose", i: k, props: serialProps(p) }); updateContextBar(); render();
+    }, !!p.dbl);
     btn("Tracer ce rayon", () => {
       if (rappAngle == null) return;
       const a = -rappAngle * Math.PI / 180 + p.angle;
