@@ -600,38 +600,61 @@ const INSTRUMENTS = {
   rapporteur: {
     draw(ctx, p, sel) {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
-      // k : facteur de taille (R = 110 normal, 190 grand, 270 très grand) — traits et nombres suivent
-      const R = p.R, k = Math.max(1, R / 110), big = k > 1.3;
-      ctx.fillStyle = big ? "rgba(232,247,238,.88)" : "rgba(190,230,210,.55)";
-      ctx.strokeStyle = "#1e8449"; ctx.lineWidth = 1.4 * k;
-      ctx.beginPath(); ctx.arc(0, 0, R, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      // graduations : 0° à droite, sens inverse des aiguilles (comme l'angle affiché)
-      ctx.strokeStyle = "#0b3d20"; ctx.fillStyle = "#0b3d20"; ctx.lineCap = "butt";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      const fs = Math.round(8 * k), rt = R - 16 * k - fs * 0.9;
-      ctx.font = `bold ${fs}px Arial`;
+      // Rapporteur à double graduation : couronne extérieure 0° à droite, couronne intérieure 0° à gauche,
+      // centre évidé, bande sous la base. k : facteur de taille (rayon 110 = 1) — traits et nombres suivent.
+      const R = p.R, k = Math.max(1, R / 110), w = Math.min(k, 2.2);
+      const fs = Math.round(7 * k);                         // taille des nombres
+      const ro = R - 13 * k - fs * 0.55;                      // nombres extérieurs (0° à droite)
+      const ri = ro - fs * 1.3;                               // nombres intérieurs (0° à gauche)
+      const rin = ri - fs * 0.6 - 1.5 * k;                    // cercle intérieur gradué
+      const rh = rin - 9 * k;                                 // bord de l'évidement
+      const sh = 9 * k;                                       // bande sous la base
+      const ink = "#1b1f3b";
+      // corps : demi-couronne + bande
+      ctx.fillStyle = "rgba(222,227,246,.9)"; ctx.strokeStyle = "#4a5080"; ctx.lineWidth = 1.2 * w;
+      ctx.beginPath(); ctx.arc(0, 0, R, Math.PI, 0); ctx.lineTo(rh, 0); ctx.arc(0, 0, rh, 0, Math.PI, true); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(-R, 0, 2 * R, sh); ctx.fill(); ctx.stroke();
+      // graduations extérieures (tous les degrés) et cercle intérieur (tous les 5°)
+      ctx.strokeStyle = ink; ctx.lineCap = "butt";
       for (let deg = 0; deg <= 180; deg += 1) {
         const a = -deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
         const is10 = deg % 10 === 0, is5 = deg % 5 === 0;
-        const r1 = R - (is10 ? 14 : is5 ? 9 : 5) * k;
-        ctx.lineWidth = (is10 ? 1.6 : is5 ? 1.2 : 0.8) * Math.min(k, 2);
+        const r1 = R - (is10 ? 12 : is5 ? 8 : 4.5) * k;
+        ctx.lineWidth = (is10 ? 1.4 : is5 ? 1.1 : 0.7) * w;
         line(ctx, r1 * c, r1 * s, R * c, R * s);
-        if (is10) ctx.fillText(String(deg), rt * c, Math.min(rt * s, -fs * 0.7));   // 0 et 180 au-dessus de la ligne de foi
-      }
-      // seconde graduation (0° à gauche), plus petite et rouge
-      if (p.dbl) {
-        const fs2 = Math.round(fs * 0.8), ri = rt - fs * 0.6 - fs2 * 1.1;
-        ctx.fillStyle = "#b03a2e"; ctx.font = `bold ${fs2}px Arial`;
-        for (let deg = 0; deg <= 180; deg += 10) {
-          const a = -deg * Math.PI / 180;
-          ctx.fillText(String(180 - deg), ri * Math.cos(a), Math.min(ri * Math.sin(a), -fs2 * 0.7));
+        if (is5) {
+          const r2 = rin - (is10 ? 7 : 4) * k;
+          line(ctx, r2 * c, r2 * s, rin * c, rin * s);
         }
       }
-      // ligne de foi
-      ctx.strokeStyle = "#0b3d20"; ctx.lineWidth = 1.2 * Math.min(k, 2);
+      ctx.lineWidth = 0.9 * w;
+      ctx.beginPath(); ctx.arc(0, 0, rin, Math.PI, 0); ctx.stroke();
+      // nombres, orientés le long de l'arc (lisibles depuis le centre)
+      ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const label = (txt, r, deg, size) => {
+        const a = -deg * Math.PI / 180;
+        ctx.font = `bold ${size}px Arial`;
+        ctx.save();
+        if (deg === 0 || deg === 180) {                     // extrémités : texte droit, juste au-dessus de la base
+          ctx.translate(r * Math.cos(a), -(size * 0.55 + 2 * k));
+        } else {
+          ctx.translate(r * Math.cos(a), r * Math.sin(a)); ctx.rotate(a + Math.PI / 2);
+        }
+        ctx.fillText(txt, 0, 0); ctx.restore();
+      };
+      for (let deg = 0; deg <= 180; deg += 10) {
+        label(String(deg), ro, deg, fs);                        // extérieur : 0° à droite
+        label(String(180 - deg), ri, deg, Math.round(fs * 0.88));  // intérieur : 0° à gauche
+      }
+      // base (ligne de foi) et repère du centre
+      ctx.strokeStyle = ink; ctx.lineWidth = 1.1 * w;
       line(ctx, -R, 0, R, 0);
+      ctx.lineWidth = 1 * w;
+      ctx.beginPath(); ctx.arc(0, 0, 4.5 * w, Math.PI, 0); ctx.stroke();
+      line(ctx, 0, -6 * w, 0, sh);
       ctx.fillStyle = "#c0392b";
-      ctx.beginPath(); ctx.arc(0, 0, 3 * Math.min(k, 2), 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 2.2 * w, 0, TAU); ctx.fill();
       ctx.restore();
       if (sel) {
         const h = toWorld(p, 0, -p.R - 22);
@@ -641,7 +664,8 @@ const INSTRUMENTS = {
     edges() { return []; },
     bodyHit(p, wx, wy) {
       const q = toLocal(p, wx, wy);
-      return q.y <= 2 && Math.hypot(q.x, q.y) <= p.R;
+      if (q.y > 0) return q.y <= 9 * Math.max(1, p.R / 110) && Math.abs(q.x) <= p.R;   // bande sous la base
+      return Math.hypot(q.x, q.y) <= p.R;
     },
     handles(p) { return [{ id: "rotate", ...toWorld(p, 0, -p.R - 22) }]; },
     // angle (0..180) sous lequel on voit le point monde depuis le centre, ou null
