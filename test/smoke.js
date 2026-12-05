@@ -431,6 +431,13 @@ bundle += `
   if (!ac || Math.abs(ac.r - rWant) > 0.1) throw new Error("écarter jusqu'à un point KO : " + JSON.stringify(ac));
   console.log("[22] compas écarté jusqu'à un point OK");
 
+  // 23. Rapporteur InstrumenPoche : rayon 153 px IEP, zoom echelle="150"
+  const rz = iepToSteps('<INSTRUMENPOCHE><action echelle="150" mouvement="zoom" objet="rapporteur" />' +
+    '<action mouvement="montrer" objet="rapporteur" /><action abscisse="200" ordonnee="200" mouvement="translation" objet="rapporteur" />' +
+    '</INSTRUMENPOCHE>').steps.filter(s => s.t === "pose" && s.i === "rapporteur");
+  if (!rz.length || Math.abs(rz[rz.length - 1].props.R - 153 * 1.5 * 38 / 30) > 0.1) throw new Error("zoom rapporteur IEP KO : " + JSON.stringify(rz));
+  console.log("[23] zoom du rapporteur InstrumenPoche OK");
+
   console.log("TOUS LES TESTS PASSENT");
 })();
 `;

@@ -8,6 +8,7 @@
 (function (root) {
   "use strict";
   const K = 38 / 30;
+  const IEP_RAPP_R = 153;                            // rayon du rapporteur InstrumenPoche (px IEP, zoom 100 %)
   const RULER = { L: 500, W: 40 };                 // règle par défaut de Maths en Poche
   const D2R = Math.PI / 180;
   const r2 = v => Math.round(v * 100) / 100;
@@ -108,7 +109,7 @@
     /* instruments (coordonnées IEP) */
     const pen = { x: 0, y: 0 };
     const inst = {
-      regle: { x: 0, y: 0, a: 0, vis: false }, rapporteur: { x: 0, y: 0, a: 0, vis: false },
+      regle: { x: 0, y: 0, a: 0, vis: false }, rapporteur: { x: 0, y: 0, a: 0, z: 1, vis: false },
       equerre: { x: 0, y: 0, a: 0, vis: false }, compas: { x: 0, y: 0, r: 60, a: 0, vis: false }
     };
     function poseInst(name) {
@@ -119,6 +120,8 @@
         add({ t: "pose", i: "regle", props: { x: r2(s.x * K + c * dx - si * dy), y: r2(s.y * K + si * dx + c * dy), angle: r2(s.a) } });
       } else if (name === "compas") {
         add({ t: "pose", i: "compas", props: { x: r2(s.x * K), y: r2(s.y * K), r: r2(s.r * K), tip: r2(s.a) } });
+      } else if (name === "rapporteur") {               // rayon du rapporteur IEP : 153 px à 100 % (zoom echelle="150" -> 150 %)
+        add({ t: "pose", i: name, props: { x: r2(s.x * K), y: r2(s.y * K), angle: r2(s.a), R: r2(IEP_RAPP_R * s.z * K) } });
       } else {
         add({ t: "pose", i: name, props: { x: r2(s.x * K), y: r2(s.y * K), angle: r2(s.a) } });
       }
@@ -147,6 +150,11 @@
       const isPenTrace = obj === "crayon" && mv === "tracer" && !has(a, "forme");
       if (!isPenTrace) flush();
 
+      if (obj === "rapporteur" && mv === "zoom") {      // agrandissement du rapporteur (echelle en %)
+        const z = num(a.echelle, 100) / 100;
+        if (z > 0) { inst.rapporteur.z = z; if (inst.rapporteur.placed) poseInst("rapporteur"); } else ign(a);
+        continue;
+      }
       if (mv === "pause" || mv === "graduations" || mv === "lever" || mv === "coucher" || mv === "zoom") { ign(a); continue; }
 
       /* ----- crayon ----- */
