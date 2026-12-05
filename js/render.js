@@ -306,8 +306,13 @@ function drawObjects(ctx, objects) {
   for (const o of objects) if (!o.hidden) drawObject(ctx, o);   // hidden : masqué par une étape hideObj
   ctx.restore();
 }
-function drawObject(ctx, o, frac = 1) {
-  ctx.strokeStyle = o.c || INK; ctx.fillStyle = o.c || INK; ctx.lineWidth = 1.6;
+function drawObject(ctx, o, frac = 1) {   // état du contexte isolé (pointillés, épaisseur)
+  ctx.save();
+  try { drawObjectBody(ctx, o, frac); } finally { ctx.restore(); }
+}
+function drawObjectBody(ctx, o, frac) {
+  ctx.strokeStyle = o.c || INK; ctx.fillStyle = o.c || INK; ctx.lineWidth = o.lw || 1.6;
+  ctx.setLineDash(o.dash ? [8, 6] : []);   // trait en pointillés (import InstrumenPoche)
   switch (o.type) {
     case "segment": {
       const x2 = lerp(o.x1, o.x2, frac), y2 = lerp(o.y1, o.y2, frac);

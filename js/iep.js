@@ -38,6 +38,7 @@
     return null;
   }
   const isWhite = c => c === "#ffffff";
+  const isDash = v => !!v && !/^(plein|non|false|0|aucun)$/i.test(String(v).trim());   // pointille="tiret", "pointille"…
 
   /* ---------- texte : balises HTML codées £lt£…£gt£, notation d'angle £a(ABC) ---------- */
   function decodeXml(s) {
@@ -131,14 +132,14 @@
     let chain = null;
     function flush() {
       if (!chain) return;
-      const P = chain.pts, c = chain.c, idx = [];
+      const P = chain.pts, c = chain.c, idx = [], ex = Object.assign({}, c ? { c } : {}, chain.d ? { dash: 1 } : {});
       if (P.length === 2) {
-        idx.push(add(Object.assign({ t: chain.vect ? "fleche" : "segment", x1: P[0][0], y1: P[0][1], x2: P[1][0], y2: P[1][1] }, c ? { c } : {})));
+        idx.push(add(Object.assign({ t: chain.vect ? "fleche" : "segment", x1: P[0][0], y1: P[0][1], x2: P[1][0], y2: P[1][1] }, ex)));
       } else {
-        idx.push(add(Object.assign({ t: "stroke", pts: P }, c ? { c } : {})));
+        idx.push(add(Object.assign({ t: "stroke", pts: P }, ex)));
         if (chain.vect) {
           const a = P[P.length - 2], b = P[P.length - 1];
-          idx.push(add(Object.assign({ t: "fleche", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, c ? { c } : {})));
+          idx.push(add(Object.assign({ t: "fleche", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, ex)));
         }
       }
       for (const id of chain.ids) for (const i of idx) reg("trait:" + id, i);
@@ -207,11 +208,12 @@
         }
         const p = target(a); if (!p) { ign(a); continue; }
         const from = [r2(pen.x * K), r2(pen.y * K)], to = [r2(p.x * K), r2(p.y * K)];
-        if (chain && chain.c === c && !chain.vect) {
+        const d = isDash(a.pointille);
+        if (chain && chain.c === c && !chain.vect && chain.d === d) {
           const l = chain.pts[chain.pts.length - 1];
           if (Math.abs(l[0] - from[0]) < 0.5 && Math.abs(l[1] - from[1]) < 0.5) { chain.pts.push(to); chain.ids.push(id); }
-          else { flush(); chain = { pts: [from, to], c, ids: [id] }; }
-        } else { flush(); chain = { pts: [from, to], c, ids: [id] }; }
+          else { flush(); chain = { pts: [from, to], c, d, ids: [id] }; }
+        } else { flush(); chain = { pts: [from, to], c, d, ids: [id] }; }
         if (a.style === "vecteur") chain.vect = true;
         pen.x = p.x; pen.y = p.y;
         continue;
@@ -250,6 +252,39 @@
           if (id != null) reg("trait:" + id, i);
           s.a = a2; continue;
         }
+        ign(a); continue;
+      }
+
+      /* ----- repère : quadrillage gradué (gauche/haut/largeur/hauteur en cm, Xmin..Xmax, Ymin..Ymax) ----- */
+      if (obj === "repere") {
+        const key = "repere:" + (id || "");
+        if (mv === "creer") {
+          const xmin = num(a.Xmin, 0), xmax = num(a.Xmax, 10), ymin = num(a.Ymin, 0), ymax = num(a.Ymax, 10);
+          const gx = Math.abs(num(a.Xgrad, 1)) || 1, gy = Math.abs(num(a.Ygrad, 1)) || 1;
+          if (!(xmax > xmin && ymax > ymin) || (xmax - xmin) / gx > 200 || (ymax - ymin) / gy > 200) { ign(a); continue; }
+          const L = num(a.gauche, 0) * 30, T = num(a.haut, 0) * 30;
+          const ux = num(a.largeur, 10) * 30 / (xmax - xmin), uy = num(a.hauteur, 10) * 30 / (ymax - ymin);
+          const X = x => L + (x - xmin) * ux, Y = y => T + (ymax - y) * uy;
+          const xs = [], ys = [];
+          for (let k = 0; xmin + k * gx <= xmax + 1e-9; k++) xs.push(+(xmin + k * gx).toFixed(6));
+          for (let k = 0; ymin + k * gy <= ymax + 1e-9; k++) ys.push(+(ymin + k * gy).toFixed(6));
+          // tout le quadrillage en un seul tracé (aller-retour sur les lignes, liaisons sur le bord)
+          const pts = [];
+          xs.forEach((x, k) => { const a1 = k % 2 ? ymax : ymin, a2 = k % 2 ? ymin : ymax; pts.push([X(x), Y(a1)], [X(x), Y(a2)]); });
+          const endTop = xs.length % 2 === 1, hs = endTop ? ys.slice().reverse() : ys;
+          hs.forEach((y, k) => { const b1 = k % 2 ? xmin : xmax, b2 = k % 2 ? xmax : xmin; pts.push([X(b1), Y(y)], [X(b2), Y(y)]); });
+          const steps = [add({ t: "stroke", pts: pts.map(p => [r2(p[0] * K), r2(p[1] * K)]), c: color(a.couleur) || "#000000", lw: 0.7, dur: 1200 })];
+          const fs = Math.round(10 * K), fmt = v => String(v).replace(".", ","), lab = (x, y, str) =>
+            steps.push(add({ t: "text", x: r2(x * K), y: r2(y * K), str, fs, c: "#000000", dur: 40 }));
+          const rowY = ymin <= 0 && 0 <= ymax ? 0 : ymin, colX = xmin <= 0 && 0 <= xmax ? 0 : xmin;
+          for (const x of xs) if (x < xmax - 1e-9) lab(X(x) + 2, Y(rowY) + 11, fmt(x));
+          for (const y of ys) if (y > ymin + 1e-9 && !(y === rowY && rowY !== ymax)) lab(X(colX) + 2, Y(y) + 11, fmt(y));
+          objs[key] = { steps };
+          continue;
+        }
+        const o = objs[key];
+        if (o && mv === "masquer") { setHidden(o, true); continue; }
+        if (o && mv === "montrer") { setHidden(o, false); continue; }
         ign(a); continue;
       }
 

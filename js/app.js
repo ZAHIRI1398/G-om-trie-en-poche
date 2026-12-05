@@ -1089,7 +1089,7 @@ function durOf(st) {
     const d = st.props.x != null ? dist(p.x, p.y, st.props.x, st.props.y ?? p.y) : 0;
     return clamp(400 + d * 0.6, 400, 1400);
   }
-  return DUR[st.t] || 400;
+  return st.dur || DUR[st.t] || 400;
 }
 
 function enterPlay(fromIdx = 0) {
@@ -1100,7 +1100,7 @@ function enterPlay(fromIdx = 0) {
   const keep = S.script.slice();
   S.objects = []; S.inst = defaultInstruments(); S.grid = "blanc"; S.labelN = 0;
   bgImg = null; bgX = 0; bgY = 0; bgS = 1;
-  for (let i = 0; i < fromIdx; i++) applyStep(keep[i]);
+  for (let i = 0; i < fromIdx; i++) applyStep(keep[i], i);
   playOverlay.classList.remove("hidden");
   document.getElementById("btnExitPlay").classList.remove("hidden");
   setPlayButtons();
@@ -1137,7 +1137,7 @@ function startStep() {
   }
 }
 function commitStep(st) {
-  if (st.t !== "moveObj") applyStep(st);   // moveObj déjà appliqué par l'animation
+  if (st.t !== "moveObj") applyStep(st, play.idx);   // moveObj déjà appliqué par l'animation ; indice = étape (masquer par ref)
   play.partial = null; play.ghost = null;
 }
 function tick(now) {
@@ -1283,7 +1283,7 @@ document.getElementById("btnPrev").onclick = () => {
   const target = Math.max(0, play.idx - 1);
   const keep = S.script.slice();
   S.objects = []; S.inst = defaultInstruments(); S.grid = "blanc"; S.labelN = 0;
-  for (let i = 0; i < target; i++) applyStep(keep[i]);
+  for (let i = 0; i < target; i++) applyStep(keep[i], i);
   play.idx = target; play.partial = null; play.ghost = null;
   play.playing = false; play.paused = true;
   startStep(); setPlayButtons(); render();
@@ -1296,7 +1296,7 @@ playSlider.oninput = () => {
   else {
     const keep = S.script.slice();
     S.objects = []; S.inst = defaultInstruments(); S.grid = "blanc"; S.labelN = 0;
-    for (let i = 0; i < target; i++) applyStep(keep[i]);
+    for (let i = 0; i < target; i++) applyStep(keep[i], i);
     play.idx = target; play.partial = null; play.ghost = null;
     if (play.playing) startStep();
   }
@@ -1709,7 +1709,7 @@ function vDur(st) {
     const d = st.props.x != null ? dist(p.x, p.y, st.props.x, st.props.y ?? p.y) : 0;
     return clamp(400 + d * 0.6, 400, 1400);
   }
-  return DUR[st.t] || 400;
+  return st.dur || DUR[st.t] || 400;
 }
 function vReset(target) {
   V.objects = []; V.inst = defaultInstruments(); V.grid = "blanc";
