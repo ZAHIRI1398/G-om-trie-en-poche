@@ -446,6 +446,12 @@ bundle += `
   if (!rv || deg(rv.a1) > 0.5 && deg(rv.a1) < 359.5 || Math.abs(deg(rv.a2) - 20) > 0.5) throw new Error("compas retourné KO : " + JSON.stringify(rv));
   console.log("[24] compas retourné InstrumenPoche OK");
 
+  // 25. Crayon forme="droite" : droite passant par le crayon et le point visé
+  const dr = iepToSteps('<INSTRUMENPOCHE><action abscisse="50" ordonnee="470" mouvement="translation" objet="crayon" />' +
+    '<action abscisse="350" ordonnee="440" couleur="0" forme="droite" id="5" mouvement="tracer" objet="crayon" /></INSTRUMENPOCHE>').steps.find(s => s.t === "line");
+  if (!dr || Math.abs(dr.x1 - 50 * 38 / 30) > 0.1 || Math.abs(dr.y2 - 440 * 38 / 30) > 0.1) throw new Error("droite IEP KO : " + JSON.stringify(dr));
+  console.log("[25] droite InstrumenPoche OK");
+
   console.log("TOUS LES TESTS PASSENT");
 })();
 `;
