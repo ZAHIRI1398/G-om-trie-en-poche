@@ -438,6 +438,14 @@ bundle += `
   if (!rz.length || Math.abs(rz[rz.length - 1].props.R - 153 * 1.5 * 38 / 30) > 0.1) throw new Error("zoom rapporteur IEP KO : " + JSON.stringify(rz));
   console.log("[23] zoom du rapporteur InstrumenPoche OK");
 
+  // 24. Compas retourné : la mine passe de l'autre côté (arc debut="180" fin="200" -> 0° à 20°)
+  const rv = iepToSteps('<INSTRUMENPOCHE><action mouvement="retourner" objet="compas" />' +
+    '<action abscisse="100" ordonnee="100" mouvement="montrer" objet="compas" /><action ecart="50" mouvement="ecarter" objet="compas" />' +
+    '<action sens="1" debut="+180" fin="+200" id="1" mouvement="tracer" objet="compas" /></INSTRUMENPOCHE>').steps.find(s => s.t === "arc");
+  const deg = v => ((v * 180 / Math.PI) % 360 + 360) % 360;
+  if (!rv || deg(rv.a1) > 0.5 && deg(rv.a1) < 359.5 || Math.abs(deg(rv.a2) - 20) > 0.5) throw new Error("compas retourné KO : " + JSON.stringify(rv));
+  console.log("[24] compas retourné InstrumenPoche OK");
+
   console.log("TOUS LES TESTS PASSENT");
 })();
 `;

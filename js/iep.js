@@ -110,7 +110,7 @@
     const pen = { x: 0, y: 0 };
     const inst = {
       regle: { x: 0, y: 0, a: 0, vis: false }, rapporteur: { x: 0, y: 0, a: 0, z: 1, vis: false },
-      equerre: { x: 0, y: 0, a: 0, vis: false }, compas: { x: 0, y: 0, r: 60, a: 0, vis: false }
+      equerre: { x: 0, y: 0, a: 0, vis: false }, compas: { x: 0, y: 0, r: 60, a: 0, flip: false, vis: false }
     };
     function poseInst(name) {
       const s = inst[name];
@@ -119,7 +119,7 @@
         const dx = RULER.L / 2 - 8, dy = RULER.W / 2, c = Math.cos(s.a), si = Math.sin(s.a);
         add({ t: "pose", i: "regle", props: { x: r2(s.x * K + c * dx - si * dy), y: r2(s.y * K + si * dx + c * dy), angle: r2(s.a) } });
       } else if (name === "compas") {
-        add({ t: "pose", i: "compas", props: { x: r2(s.x * K), y: r2(s.y * K), r: r2(s.r * K), tip: r2(s.a) } });
+        add({ t: "pose", i: "compas", props: { x: r2(s.x * K), y: r2(s.y * K), r: r2(s.r * K), tip: r2(s.a + (s.flip ? Math.PI : 0)) } });
       } else if (name === "rapporteur") {               // rayon du rapporteur IEP : 153 px à 100 % (zoom echelle="150" -> 150 %)
         add({ t: "pose", i: name, props: { x: r2(s.x * K), y: r2(s.y * K), angle: r2(s.a), R: r2(IEP_RAPP_R * s.z * K) } });
       } else {
@@ -217,11 +217,14 @@
           else s.r = num(a.ecart || a.ecartement || a.longueur || a.rayon, s.r);
           poseInst(obj); continue;
         }
+        if (obj === "compas" && mv === "retourner") {   // compas retourné : la mine passe de l'autre côté (+180°)
+          s.flip = !s.flip; if (s.placed) poseInst(obj); continue;
+        }
         if (obj === "compas" && mv === "tracer") {
           const a1 = has(a, "debut") ? num(a.debut) * D2R : s.a;
           const a2 = has(a, "fin") ? num(a.fin) * D2R : has(a, "angle") ? num(a.angle) * D2R : a1 + 2 * Math.PI;
-          const c = color(a.couleur);
-          const i = add(Object.assign({ t: "arc", cx: r2(s.x * K), cy: r2(s.y * K), r: r2(s.r * K), a1: r2(a1), a2: r2(a2) }, c ? { c } : {}));
+          const c = color(a.couleur), f = s.flip ? Math.PI : 0;
+          const i = add(Object.assign({ t: "arc", cx: r2(s.x * K), cy: r2(s.y * K), r: r2(s.r * K), a1: r2(a1 + f), a2: r2(a2 + f) }, c ? { c } : {}));
           if (id != null) reg("trait:" + id, i);
           s.a = a2; continue;
         }
