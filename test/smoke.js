@@ -452,6 +452,16 @@ bundle += `
   if (!dr || Math.abs(dr.x1 - 50 * 38 / 30) > 0.1 || Math.abs(dr.y2 - 440 * 38 / 30) > 0.1) throw new Error("droite IEP KO : " + JSON.stringify(dr));
   console.log("[25] droite InstrumenPoche OK");
 
+  // 26. Points blancs invisibles + polygone défini par ses sommets (cibles), rempli (couleur_fond, opacite)
+  const pgc = iepToSteps('<INSTRUMENPOCHE><action ordonnee="100" abscisse="100" couleur="blanc" id="2" mouvement="creer" objet="point" />' +
+    '<action ordonnee="100" abscisse="200" couleur="blanc" id="3" mouvement="creer" objet="point" />' +
+    '<action ordonnee="200" abscisse="200" couleur="blanc" id="4" mouvement="creer" objet="point" />' +
+    '<action cibles="2,3,4,2" couleur="0" forme="polygone" couleur_fond="indigo" opacite="35" id="9" mouvement="tracer" objet="crayon" /></INSTRUMENPOCHE>').steps;
+  if (pgc.some(s => s.t === "point")) throw new Error("point blanc visible : " + JSON.stringify(pgc));
+  const poly = pgc.find(s => s.t === "polygone");
+  if (!poly || poly.pts.length !== 3 || poly.fill !== "#4b0082" || Math.abs(poly.fo - 0.35) > 1e-9) throw new Error("polygone cibles KO : " + JSON.stringify(poly));
+  console.log("[26] polygone par sommets InstrumenPoche OK");
+
   console.log("TOUS LES TESTS PASSENT");
 })();
 `;

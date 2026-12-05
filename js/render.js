@@ -393,7 +393,7 @@ function drawObject(ctx, o, frac = 1) {
       }
       let rem = total * frac;
       if (frac >= 1) {                       // remplissage quand terminé
-        ctx.fillStyle = hexToRgba(o.fill || "#20355e", 0.22);
+        ctx.fillStyle = hexToRgba(o.fill || "#20355e", o.fo != null ? o.fo : 0.22);
         ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]);
         for (let i = 1; i < P.length; i++) ctx.lineTo(P[i][0], P[i][1]);
         ctx.closePath(); ctx.fill();
