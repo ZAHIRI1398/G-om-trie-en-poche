@@ -166,6 +166,15 @@
         }
         if (mv !== "tracer") { ign(a); continue; }
         const c = color(a.couleur);
+        const fd = String(a.forme || "").toLowerCase().replace(/[-_ ]/g, "");
+        if ((fd === "droite" || fd === "demidroite") && !has(a, "abscisses")) {   // droite (ou demi-droite) passant par le crayon et le point visé
+          const p = target(a); if (!p || (Math.abs(p.x - pen.x) < 1e-6 && Math.abs(p.y - pen.y) < 1e-6)) { ign(a); continue; }
+          let x2 = p.x, y2 = p.y;
+          if (fd === "demidroite") { const L = Math.hypot(p.x - pen.x, p.y - pen.y), k = 2000 / L; x2 = pen.x + (p.x - pen.x) * k; y2 = pen.y + (p.y - pen.y) * k; }
+          const i = add(Object.assign({ t: fd === "droite" ? "line" : "segment", x1: r2(pen.x * K), y1: r2(pen.y * K), x2: r2(x2 * K), y2: r2(y2 * K) }, c ? { c } : {}));
+          if (id != null) reg("trait:" + id, i);
+          continue;
+        }
         if (has(a, "forme")) {                       // forme libre ou polygone : liste de points
           const xs = String(a.abscisses || "").split(",").map(Number), ys = String(a.ordonnees || "").split(",").map(Number);
           let pts = xs.map((x, i) => [x, ys[i]]).filter(p => isFinite(p[0]) && isFinite(p[1]));
