@@ -462,6 +462,18 @@ bundle += `
   if (!poly || poly.pts.length !== 3 || poly.fill !== "#4b0082" || Math.abs(poly.fo - 0.35) > 1e-9) throw new Error("polygone cibles KO : " + JSON.stringify(poly));
   console.log("[26] polygone par sommets InstrumenPoche OK");
 
+  // 27. Repère gradué (creer repere) + trait du crayon en pointillés
+  const rp = iepToSteps('<INSTRUMENPOCHE><action hauteur="10" largeur="10" haut="4" gauche="2" Ygrad="1" Xgrad="1" Ymax="10" Ymin="-1" Xmax="11" Xmin="0" couleur="noir" mouvement="creer" objet="repere" />' +
+    '<action abscisse="61" ordonnee="393" mouvement="translation" objet="crayon" />' +
+    '<action abscisse="251" ordonnee="393" pointille="tiret" couleur="bleu" id="5" mouvement="tracer" objet="crayon" /></INSTRUMENPOCHE>').steps;
+  const grid = rp.find(s => s.t === "stroke"), labs = rp.filter(s => s.t === "text").map(s => s.str);
+  if (!grid || grid.pts.length !== 2 * (12 + 12)) throw new Error("repère : quadrillage KO " + (grid && grid.pts.length));
+  if (labs.length !== 21 || labs[0] !== "0" || labs[10] !== "10" || labs[20] !== "10") throw new Error("repère : graduations KO " + labs);
+  const g0 = grid.pts[0];
+  if (Math.abs(g0[0] - 60 * 38 / 30) > 0.1 || Math.abs(g0[1] - 420 * 38 / 30) > 0.1) throw new Error("repère : position KO " + g0);
+  if (!rp.some(s => s.t === "segment" && s.dash)) throw new Error("pointillés KO");
+  console.log("[27] repère gradué et pointillés InstrumenPoche OK");
+
   console.log("TOUS LES TESTS PASSENT");
 })();
 `;
